@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { expect, expectTypeOf, test } from "vitest";
 import { z } from "zod/v4";
 
@@ -601,4 +602,20 @@ test("catch resolves the issues array on the async branch too", () => {
   );
 
   return expect(inner.catch("FB2").safeParseAsync("abc")).resolves.toMatchObject({ success: true, data: "FB" });
+});
+
+test("catch handles parse results from another realm", async () => {
+  const error = new Error("transform failed");
+  const inner = z.string().transform(async (value) => {
+    if (value === "bad") throw error;
+    return value.toUpperCase();
+  });
+  const run = inner._zod.run;
+  inner._zod.run = (payload, ctx) => runInNewContext("Promise.resolve(result)", { result: run(payload, ctx) });
+  const schema = inner.catch("fallback");
+
+  await expect(schema.parseAsync("valid")).resolves.toBe("VALID");
+  await expect(schema.parseAsync(123)).resolves.toBe("fallback");
+  await expect(schema.parseAsync("bad")).rejects.toBe(error);
+  expect(() => schema.parse("valid")).toThrow("Encountered Promise during synchronous parse");
 });

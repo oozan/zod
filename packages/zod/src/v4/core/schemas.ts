@@ -4413,8 +4413,8 @@ export const $ZodCatch: core.$constructor<$ZodCatch> = /*@__PURE__*/ core.$const
 
     // Forward direction (decode): apply catch logic
     const result = def.innerType._zod.run({ value: payload.value, issues: [] }, ctx);
-    if (result instanceof Promise) {
-      return result.then((result) => handleCatchResult(payload, result, def, ctx));
+    if ("then" in result) {
+      return Promise.resolve(result).then((result) => handleCatchResult(payload, result, def, ctx));
     }
 
     return handleCatchResult(payload, result, def, ctx);
